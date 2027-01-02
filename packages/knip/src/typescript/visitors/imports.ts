@@ -4,11 +4,12 @@ import type {
   CallExpression,
   Expression,
   ImportExpression,
+  TSImportType,
   VariableDeclarator,
 } from 'oxc-parser';
 import { IMPORT_FLAGS, IMPORT_STAR, OPAQUE } from '../../constants.ts';
 import { addValue } from '../../util/module-graph.ts';
-import { unwrapExpression } from '../ast-helpers.ts';
+import { getTypeofImport, unwrapExpression } from '../ast-helpers.ts';
 import { getStringValue, isStringLiteral } from '../ast-nodes.ts';
 import { isShadowedIn } from './shadow.ts';
 import type { LocalImport, WalkState } from './walk.ts';
@@ -157,6 +158,13 @@ export function handleVariableDeclarator(node: VariableDeclarator, isVar: boolea
       );
     }
     return;
+  }
+
+  const typeofImport = getTypeofImport(
+    init.type === 'TSAsExpression' ? init.typeAnnotation : node.id.typeAnnotation?.typeAnnotation
+  );
+  if (typeofImport) {
+    handleDynamicImportBinding(node.id, typeofImport, true, IMPORT_FLAGS.TYPE_ONLY, getBlockScope(s), isVar, s);
   }
 
   const imports = init.type === 'AwaitExpression' ? getPromiseAllElements(init.argument) : undefined;
@@ -314,7 +322,7 @@ export function handleVariableDeclarator(node: VariableDeclarator, isVar: boolea
 
 function handleDynamicImportBinding(
   id: BindingPattern,
-  importExpr: ImportExpression,
+  importExpr: ImportExpression | TSImportType,
   isAwaited: boolean,
   caughtFlag: number,
   scope: [number, number] | undefined,

@@ -1,8 +1,8 @@
-import type { ImportExpression, MemberExpression, JSXMemberExpression } from 'oxc-parser';
+import type { ImportExpression, MemberExpression, JSXMemberExpression, TSImportType } from 'oxc-parser';
 import { IMPORT_FLAGS, OPAQUE } from '../../constants.ts';
 import type { ImportMaps } from '../../types/module-graph.ts';
 import { addValue } from '../../util/module-graph.ts';
-import { unwrapExpression } from '../ast-helpers.ts';
+import { getTypeofImport, unwrapExpression } from '../ast-helpers.ts';
 import { getStringValue, isStringLiteral } from '../ast-nodes.ts';
 import { isShadowedIn } from './shadow.ts';
 import type { WalkState } from './walk.ts';
@@ -22,7 +22,12 @@ function getMemberName(node: MemberExpression) {
   return getStringValue(node.property);
 }
 
-function handleAwaitedImportMember(node: MemberExpression, importExpr: ImportExpression, s: WalkState) {
+function handleAwaitedImportMember(
+  node: MemberExpression,
+  importExpr: ImportExpression | TSImportType,
+  flags: number,
+  s: WalkState
+) {
   const specifier = getStringValue(importExpr.source);
   const memberName = getMemberName(node);
   if (!specifier || !memberName || s.handledImportExpressions.has(importExpr.start)) return;
@@ -34,7 +39,7 @@ function handleAwaitedImportMember(node: MemberExpression, importExpr: ImportExp
     undefined,
     undefined,
     importExpr.source.start,
-    IMPORT_FLAGS.DYNAMIC | caughtFlag
+    flags | caughtFlag
   );
   const internalImport = filePath && s.internal.get(filePath);
   if (internalImport) markWholeObjectRead(internalImport, memberName);
@@ -70,7 +75,14 @@ export function handleMemberExpression(node: MemberExpression, s: WalkState) {
   }
 
   if (object.type === 'AwaitExpression' && object.argument.type === 'ImportExpression') {
-    handleAwaitedImportMember(node, object.argument, s);
+    handleAwaitedImportMember(node, object.argument, IMPORT_FLAGS.DYNAMIC, s);
+    return;
+  }
+
+  const cast = node.object.type === 'ParenthesizedExpression' ? node.object.expression : undefined;
+  const typeofImport = cast?.type === 'TSAsExpression' ? getTypeofImport(cast.typeAnnotation) : undefined;
+  if (typeofImport) {
+    handleAwaitedImportMember(node, typeofImport, IMPORT_FLAGS.TYPE_ONLY, s);
     return;
   }
 

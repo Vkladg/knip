@@ -1,4 +1,4 @@
-import type { CallExpression, Node, ParseResult, Program } from 'oxc-parser';
+import type { CallExpression, Node, ParseResult, Program, TSImportType } from 'oxc-parser';
 import { Visitor } from 'oxc-parser';
 import stripJsonComments from 'strip-json-comments';
 import { extname, isInternal, join } from '../util/path.ts';
@@ -108,6 +108,12 @@ export function unwrapExpression(node: Node | null | undefined): Node | null | u
   }
   return node;
 }
+
+/** Get the `import('./mod')` from a `typeof import('./mod')` type */
+export const getTypeofImport = (type: Node | null | undefined): TSImportType | undefined => {
+  if (type?.type !== 'TSTypeQuery' || type.exprName.type !== 'TSImportType') return;
+  if (!type.exprName.qualifier) return type.exprName;
+};
 
 /**
  * Resolve a `defineConfig`-style argument to its ObjectExpression. Handles:
