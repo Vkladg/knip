@@ -22,12 +22,14 @@ function getMemberName(node: MemberExpression) {
   return getStringValue(node.property);
 }
 
-function handleAwaitedImportMember(
-  node: MemberExpression,
-  importExpr: ImportExpression | TSImportType,
-  flags: number,
-  s: WalkState
-) {
+export function handleTypeofImportMember({ source }: TSImportType, name: string | undefined, s: WalkState) {
+  if (!name) return;
+  const filePath = s.addImport(source.value, name, undefined, undefined, source.start, IMPORT_FLAGS.TYPE_ONLY);
+  const internalImport = filePath && s.internal.get(filePath);
+  if (internalImport) markWholeObjectRead(internalImport, name);
+}
+
+function handleAwaitedImportMember(node: MemberExpression, importExpr: ImportExpression, s: WalkState) {
   const specifier = getStringValue(importExpr.source);
   const memberName = getMemberName(node);
   if (!specifier || !memberName || s.handledImportExpressions.has(importExpr.start)) return;
@@ -39,7 +41,7 @@ function handleAwaitedImportMember(
     undefined,
     undefined,
     importExpr.source.start,
-    flags | caughtFlag
+    IMPORT_FLAGS.DYNAMIC | caughtFlag
   );
   const internalImport = filePath && s.internal.get(filePath);
   if (internalImport) markWholeObjectRead(internalImport, memberName);
@@ -75,15 +77,13 @@ export function handleMemberExpression(node: MemberExpression, s: WalkState) {
   }
 
   if (object.type === 'AwaitExpression' && object.argument.type === 'ImportExpression') {
-    handleAwaitedImportMember(node, object.argument, IMPORT_FLAGS.DYNAMIC, s);
+    handleAwaitedImportMember(node, object.argument, s);
     return;
   }
 
-  const cast = node.object.type === 'ParenthesizedExpression' ? node.object.expression : undefined;
-  const typeofImport = cast?.type === 'TSAsExpression' ? getTypeofImport(cast.typeAnnotation) : undefined;
-  if (typeofImport) {
-    handleAwaitedImportMember(node, typeofImport, IMPORT_FLAGS.TYPE_ONLY, s);
-    return;
+  if (node.object.type === 'ParenthesizedExpression') {
+    const typeofImport = getTypeofImport(node.object.expression);
+    if (typeofImport) handleTypeofImportMember(typeofImport, getMemberName(node), s);
   }
 
   if (

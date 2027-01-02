@@ -109,10 +109,11 @@ export function unwrapExpression(node: Node | null | undefined): Node | null | u
   return node;
 }
 
-/** Get the `import('./mod')` from a `typeof import('./mod')` type */
-export const getTypeofImport = (type: Node | null | undefined): TSImportType | undefined => {
-  if (type?.type !== 'TSTypeQuery' || type.exprName.type !== 'TSImportType') return;
-  if (!type.exprName.qualifier) return type.exprName;
+/** Get the `import('./mod')` type from `value as typeof import('./mod')` */
+export const getTypeofImport = (node: Node): TSImportType | undefined => {
+  if (node.type !== 'TSAsExpression' || node.typeAnnotation.type !== 'TSTypeQuery') return;
+  const { exprName } = node.typeAnnotation;
+  if (exprName.type === 'TSImportType' && !exprName.qualifier) return exprName;
 };
 
 /**

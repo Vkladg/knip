@@ -7,18 +7,18 @@ import { resolve } from '../helpers/resolve.ts';
 
 const cwd = resolve('fixtures/imports/typeof-cast');
 
-test('Find exports read from a value typed as `typeof import()`', async () => {
+test('Find exports read from a value cast to `typeof import()`', async () => {
   const options = await createOptions({ cwd });
   const { issues, counters } = await main(options);
 
-  for (const name of ['destructured', 'bound', 'member', 'annotated']) {
+  for (const name of ['destructured', 'member']) {
     assert.deepEqual(Object.keys(issues.exports[`server/${name}.ts`]), ['unused']);
   }
 
   assert.deepEqual(counters, {
     ...baseCounters,
-    exports: 4,
-    processed: 5,
-    total: 5,
+    exports: 2,
+    processed: 3,
+    total: 3,
   });
 });
