@@ -704,6 +704,18 @@ const coreVisitorObject: VisitorObject = {
   ReturnStatement(node) {
     if (node.argument?.type === 'Identifier') markNamespaceRef(node.argument.name, node.argument.start, state, true);
   },
+  PropertyDefinition(node) {
+    if (node.value?.type === 'Identifier') markNamespaceRef(node.value.name, node.value.start, state, true);
+  },
+  ConditionalExpression(node) {
+    for (const value of [node.consequent, node.alternate]) {
+      if (value.type === 'Identifier') markNamespaceRef(value.name, value.start, state, true);
+    }
+  },
+  TSAsExpression(node) {
+    if (node.expression.type === 'Identifier')
+      markNamespaceRef(node.expression.name, node.expression.start, state, true);
+  },
   AssignmentExpression(node) {
     if (node.right?.type === 'Identifier') markNamespaceRef(node.right.name, node.right.start, state);
   },
